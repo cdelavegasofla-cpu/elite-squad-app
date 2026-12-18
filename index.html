@@ -151,12 +151,15 @@ const fmtShort=s=>{if(!s)return'';const[y,m,d]=s.split('-').map(Number);return n
 const DEFAULTS=[
  {id:'dash60',name:'60-yard dash',s:'60yd',unit:'sec',lower:true,dp:2,g:'Speed'},
  {id:'dash30',name:'30-yard dash',s:'30yd',unit:'sec',lower:true,dp:2,g:'Speed'},
+ {id:'split10',name:'10-yard split',s:'10yd',unit:'sec',lower:true,dp:2,g:'Speed'},
  {id:'exit',name:'Exit velo',s:'Exit',unit:'mph',lower:false,dp:1,g:'Hitting'},
  {id:'hand',name:'Hand speed',s:'Hand',unit:'mph',lower:false,dp:1,g:'Hitting',hint:'Blast sensor'},
  {id:'ifarm',name:'Infield arm velo',s:'IF arm',unit:'mph',lower:false,dp:1,g:'Arm'},
  {id:'ofarm',name:'Outfield arm velo',s:'OF arm',unit:'mph',lower:false,dp:1,g:'Arm'},
  {id:'pitch',name:'Pitching velo',s:'Pitch',unit:'mph',lower:false,dp:1,g:'Arm'},
- {id:'pop',name:'Catcher pop time',s:'Pop',unit:'sec',lower:true,dp:2,g:'Catching'}];
+ {id:'pop',name:'Catcher pop time',s:'Pop',unit:'sec',lower:true,dp:2,g:'Catching'},
+ {id:'lgrip',name:'L-grip',s:'L-grip',unit:'lbs',lower:false,dp:1,g:'Strength'},
+ {id:'rgrip',name:'R-grip',s:'R-grip',unit:'lbs',lower:false,dp:1,g:'Strength'}];
 // Older stats, shown only for players who already have numbers in them
 const LEGACY=[
  {id:'throw',name:'Throwing velo',s:'Throw',unit:'mph',lower:false,dp:1,g:'Arm'},
@@ -330,7 +333,7 @@ function renderPlayer(){
     <button class="btn" data-act="addStat">+ Add stat</button>
     <button class="btn" data-act="share">Text player</button>
   </div>
-  ${!act.length?`<div class="empty" style="margin-bottom:12px"><h3>No tests yet</h3><p class="muted">Tap “Log test” and fill in whatever you tested: 60 and 30-yard dash, exit velo, hand speed, arm velo or pop time.</p></div>`:''}
+  ${!act.length?`<div class="empty" style="margin-bottom:12px"><h3>No tests yet</h3><p class="muted">Tap “Log test” and fill in whatever you tested: dash times and 10-yard split, exit velo, hand speed, arm velo, pop time or grip strength.</p></div>`:''}
   ${act.map(m=>{const st=stat(p,m);return`<section class="mc">
     <div class="mh"><div><h3>${esc(m.name)}${m.hint?` <span class="muted small" style="font-family:Inter;font-weight:500">· ${esc(m.hint)}</span>`:''}</h3><div class="big">${fx(m,st.last?.v)}<small>${esc(m.unit)}</small></div></div>
     <div style="text-align:right">${st.d!=null?`<div class="delta ${st.better==null?'':st.better?'up':'dn'}">${deltaTxt(m,st)} ${esc(m.unit)}</div><div class="muted small">vs last test</div>`:`<div class="muted small">${st.last?'1 test so far':'No tests yet'}</div>`}
