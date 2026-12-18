@@ -123,6 +123,7 @@ textarea{min-height:120px}
 .chk input{width:22px;min-height:22px;height:22px}
 .foot{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
 .foot .btn{flex:1 1 auto}
+.logorow{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;align-items:center}.logobox{width:120px;height:120px;border-radius:14px;background:var(--hdr);border:1px solid var(--line);display:grid;place-items:center;overflow:hidden}.logobox img{max-width:100px;max-height:100px;object-fit:contain}
 .grp{font-size:17px;margin:18px 0 -4px;color:var(--red);letter-spacing:.3px}
 #cvid{width:100%;max-height:46vh;background:#000;border-radius:12px;margin-top:12px;display:block}
 #cscrub{width:100%;min-height:36px;padding:0;border:0;background:transparent;accent-color:var(--red);margin-top:6px}
@@ -196,8 +197,10 @@ function themeOf(pick){
     gold:mix(bg,ink,dark?.7:.55),good:ink,bad:dark&&lum(accent)<.6?mix(accent,'#ffffff',.3):accent,onAccent:lum(accent)>.6?'#0a1a33':'#ffffff'};
 }
 let logoTinted=LOGO0;
+function curTeam(){try{const id=S.view==='player'&&S.players[S.pid]?S.players[S.pid].teamId:S.team;return S.teams[id]}catch(e){return null}}
+function showLogo(){const el=document.getElementById('logo'),t=curTeam(),src=t&&typeof t.logo==='string'&&t.logo.startsWith('data:image/')?t.logo:logoTinted;if(el.getAttribute('src')!==src)el.src=src;el.alt=(t&&t.logo?t.name:'Elite Squad')+' logo'}
 function tintLogo(color){
-  const im=new Image();im.onload=()=>{try{const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d');x.drawImage(im,0,0);x.globalCompositeOperation='source-in';x.fillStyle=color;x.fillRect(0,0,c.width,c.height);logoTinted=c.toDataURL('image/png');document.getElementById('logo').src=logoTinted}catch(e){document.getElementById('logo').src=LOGO0}};im.src=LOGO0;
+  const im=new Image();im.onload=()=>{try{const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d');x.drawImage(im,0,0);x.globalCompositeOperation='source-in';x.fillStyle=color;x.fillRect(0,0,c.width,c.height);logoTinted=c.toDataURL('image/png');showLogo()}catch(e){logoTinted=LOGO0;showLogo()}};im.src=LOGO0;
 }
 function applyTheme(pick){
   T=themeOf(pick);const r=document.documentElement.style;
@@ -310,6 +313,7 @@ const deltaTxt=(m,st)=>st.d==null?'':(st.d>0?'+':st.d<0?'−':'±')+Math.abs(st.
 function render(){
   const teams=Object.values(S.teams).sort((a,b)=>(a.at||0)-(b.at||0));
   if(!S.team||!S.teams[S.team])S.team=teams[0]?.id||null;
+  showLogo();
   $('#teams').innerHTML=teams.map(t=>`<button class="chip" data-team="${esc(t.id)}" aria-pressed="${t.id===S.team}">${esc(t.name)}</button>`).join('')+`<button class="chip add" data-act="newTeam">+ Team</button>`;
   const r=$('#roster');
   if(mode==='loading'){r.innerHTML=cloudReady&&!me?'<div class="empty" style="margin-top:14px"><h3>Sign in to see your teams</h3><button class="btn p" data-act="signin">Coach sign in</button></div>':'<p class="muted">Loading…</p>'}
@@ -386,14 +390,26 @@ const foot=(label,extra='')=>`<div class="warn" id="warn"></div><div class="foot
 const warn=m=>{$('#warn').textContent=m;return false};
 
 function teamSheet(t){
+  let logo=t?.logo||'';
   sheet(`<h2>${t?'Edit team':'New team'}</h2><label for="tn">Team name</label><input id="tn" name="name" required maxlength="60" value="${esc(t?.name||'')}" placeholder="e.g. Elite Squad 14U">
+  <label>Team logo <span class="small">· shows at the top of the app and on chart pictures</span></label>
+  <div class="logorow"><div class="logobox"><img id="tlogo" alt="Team logo preview"></div><div style="display:grid;gap:8px"><label for="tlogof" class="btn" style="display:grid;place-items:center">Choose logo</label><button class="btn g" type="button" id="tlogox">Use Elite Squad logo</button></div></div>
+  <input id="tlogof" type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0">
+  <p class="muted small" style="margin:6px 0 0">A PNG with a see-through background looks best.</p>
   ${foot(t?'Save':'Create team',t?`<button class="btn g" type="submit" value="del" style="color:var(--bad)">Delete team</button>`:'')}`,(f,sub)=>{
     if(sub?.value==='del'){const n=Object.values(S.players).filter(p=>p.teamId===t.id).length;
       if(!df.dataset.confirm){df.dataset.confirm=1;return warn(`This deletes ${t.name} and its ${n} player${n===1?'':'s'} for good. Tap Delete team again to confirm.`)}
       Object.values(S.players).filter(p=>p.teamId===t.id).forEach(p=>del('players',p.id));del('teams',t.id);S.team=null;delete df.dataset.confirm;toast('Team deleted');return}
     const name=f.get('name').trim();if(!name)return warn('Enter a team name');
-    const o=t?{...t,name}:{id:'t'+uid(),name,at:Date.now()};put('teams',o);S.team=o.id;render();
+    const o=t?{...t,name,logo}:{id:'t'+uid(),name,logo,at:Date.now()};put('teams',o);S.team=o.id;render();
   });delete df.dataset.confirm;
+  const prev=()=>{$('#tlogo').src=logo||logoTinted;$('#tlogox').hidden=!logo};prev();
+  $('#tlogox').onclick=()=>{logo='';prev()};
+  $('#tlogof').onchange=e=>{const f=e.target.files&&e.target.files[0];if(!f)return;const u=URL.createObjectURL(f),im=new Image();
+    im.onload=()=>{const max=320,sc=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.max(1,Math.round(im.naturalWidth*sc)),h=Math.max(1,Math.round(im.naturalHeight*sc));
+      const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);let d=c.toDataURL('image/png');if(d.length>180000)d=c.toDataURL('image/webp',0.85);if(d.length>180000)d=c.toDataURL('image/jpeg',0.85);
+      URL.revokeObjectURL(u);logo=d;prev()};
+    im.onerror=()=>{URL.revokeObjectURL(u);warn('That file isn’t a picture this phone can open.')};im.src=u};
 }
 function playerSheet(p){
   const teams=Object.values(S.teams);
@@ -577,7 +593,7 @@ function card(p){
   const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
   const rr=(X,Y,w,h,r)=>{x.beginPath();if(x.roundRect)x.roundRect(X,Y,w,h,r);else x.rect(X,Y,w,h);x.fill()};
   x.fillStyle=T.bg;x.fillRect(0,0,W,H);x.fillStyle=T.hdr;x.fillRect(0,0,W,300);x.fillStyle=T.accent;x.fillRect(0,300,W,10);
-  const img=document.getElementById('logo');try{x.drawImage(img,60,45,190,209)}catch(e){}
+  const img=document.getElementById('logo');try{const iw=img.naturalWidth||1,ih=img.naturalHeight||1,sc=Math.min(190/iw,209/ih),dw=iw*sc,dh=ih*sc;x.drawImage(img,60+(190-dw)/2,45+(209-dh)/2,dw,dh)}catch(e){}
   x.fillStyle=T.ink;x.font='700 72px Oswald, Impact, sans-serif';x.fillText(p.name+(p.number?'  #'+p.number:''),290,135);
   x.fillStyle=T.mute;x.font='500 32px Inter, sans-serif';x.fillText((S.teams[p.teamId]?.name||'')+(p.position?' · '+p.position:''),290,185);if(bioOf(p).length){x.fillStyle=T.ink;x.font='600 30px Inter, sans-serif';x.fillText(bioOf(p).join('  ·  '),290,228);x.fillStyle=T.mute;x.font='500 32px Inter, sans-serif'}
   const nT=(p.tests||[]).length;x.fillText('Progress report · '+fmtDate(today())+' · '+nT+' test'+(nT===1?'':'s'),290,272);
