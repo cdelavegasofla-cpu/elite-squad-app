@@ -272,6 +272,10 @@ function boot(){
   }else{mode='local';loadLocal();setSync('Saved on this phone only');render()}
 }
 
+/* ---------- player info ---------- */
+const ageOf=dob=>{if(!dob)return'';const[y,m,d]=dob.split('-').map(Number);if(!y)return'';const n=new Date();let mo=(n.getFullYear()-y)*12+(n.getMonth()+1-m);if(n.getDate()<d)mo--;if(mo<0)return'';const yr=Math.floor(mo/12),r=mo%12;return yr+(yr===1?' yr ':' yrs ')+r+(r===1?' mo':' mos')};
+const htOf=p=>p.htFt?`${p.htFt}-${p.htIn||0}`:'';
+const bioOf=p=>{const h=htOf(p),w=p.wt?p.wt+' lbs':'';return[[h,w].filter(Boolean).join(' '),(p.bats||p.throws)?'B/T: '+(p.bats||'–')+'/'+(p.throws||'–'):'',p.dob?'Age '+ageOf(p.dob):''].filter(Boolean)};
 /* ---------- metric helpers ---------- */
 const usedIds=p=>{const u=new Set(Object.keys(p.goals||{}).filter(k=>p.goals[k]!==''&&p.goals[k]!=null));(p.tests||[]).forEach(t=>Object.keys(t.values||{}).forEach(k=>u.add(k)));return u};
 const metricsOf=p=>{const u=usedIds(p);return[...DEFAULTS,...LEGACY.filter(m=>u.has(m.id)),...(p.custom||[]).map(c=>({...c,g:c.g||'Other'}))].filter(m=>!(m.custom&&DEFAULTS.some(d=>d.name.toLowerCase()===m.name.trim().toLowerCase())&&!u.has(m.id)))};
@@ -319,7 +323,7 @@ function renderPlayer(){
   const ms=metricsOf(p),act=activeOf(p),tests=testsOf(p).reverse();
   $('#player').innerHTML=`
   <button class="btn sm g back" data-act="home">‹ ${esc(t?.name||'Teams')}</button>
-  <div class="phead"><span class="num">${esc(p.number||'–')}</span><div><h2>${esc(p.name)}</h2><div class="muted small">${esc([p.position,p.grad?'Class of '+p.grad:'',p.phone].filter(Boolean).join(' · '))}</div></div></div>
+  <div class="phead"><span class="num">${esc(p.number||'–')}</span><div><h2>${esc(p.name)}</h2><div class="muted small">${esc([p.position,p.grad?'Class of '+p.grad:'',p.phone].filter(Boolean).join(' · '))}</div>${bioOf(p).length?`<div class="small" style="margin-top:2px;font-weight:600">${esc(bioOf(p).join(' · '))}</div>`:''}</div></div>
   <div class="acts">
     <button class="btn p" data-act="logTest">+ Log test</button>
     <button class="btn" data-act="goals">Set goals</button>
@@ -389,11 +393,18 @@ function playerSheet(p){
   <div><label for="ppos">Position</label><input id="ppos" name="position" maxlength="20" value="${esc(p?.position||'')}" placeholder="SS / RHP"></div></div>
   <div class="row2"><div><label for="pgrad">Grad year</label><input id="pgrad" name="grad" inputmode="numeric" maxlength="4" value="${esc(p?.grad||'')}"></div>
   <div><label for="pph">Mobile for texts</label><input id="pph" name="phone" type="tel" maxlength="20" value="${esc(p?.phone||'')}" placeholder="555-123-4567"></div></div>
+  <h3 class="grp">Player info</h3>
+  <div class="row3"><div><label for="phf">Height (ft)</label><select id="phf" name="htFt"><option value=""></option>${[3,4,5,6,7].map(v=>`<option ${String(p?.htFt||'')===String(v)?'selected':''}>${v}</option>`).join('')}</select></div>
+  <div><label for="phi">Inches</label><select id="phi" name="htIn"><option value=""></option>${[0,1,2,3,4,5,6,7,8,9,10,11].map(v=>`<option ${p?.htFt&&String(p?.htIn??'')===String(v)?'selected':''}>${v}</option>`).join('')}</select></div>
+  <div><label for="pwt">Weight (lbs)</label><input id="pwt" name="wt" inputmode="numeric" maxlength="3" value="${esc(p?.wt||'')}" placeholder="177"></div></div>
+  <div class="row2"><div><label for="pbats">Bats</label><select id="pbats" name="bats"><option value=""></option>${[['R','Right'],['L','Left'],['S','Switch']].map(([v,t])=>`<option value="${v}" ${p?.bats===v?'selected':''}>${t} (${v})</option>`).join('')}</select></div>
+  <div><label for="pthrows">Throws</label><select id="pthrows" name="throws"><option value=""></option>${[['R','Right'],['L','Left']].map(([v,t])=>`<option value="${v}" ${p?.throws===v?'selected':''}>${t} (${v})</option>`).join('')}</select></div></div>
+  <label for="pdob">Birth date <span class="small">· age is worked out from this</span></label><input id="pdob" name="dob" type="date" value="${esc(p?.dob||'')}">
   <label for="pteam">Team</label><select id="pteam" name="teamId">${teams.map(t=>`<option value="${esc(t.id)}" ${(p?p.teamId:S.team)===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}</select>
   ${foot(p?'Save':'Add player',p?`<button class="btn g" type="submit" value="del" style="color:var(--bad)">Delete</button>`:'')}`,(f,sub)=>{
     if(sub?.value==='del'){if(!df.dataset.confirm){df.dataset.confirm=1;return warn(`This deletes ${p.name} and all their tests for good. Tap Delete again to confirm.`)}del('players',p.id);S.view='home';render();toast('Player deleted');return}
     const name=f.get('name').trim();if(!name)return warn('Enter the player’s name');
-    const o={...(p||{id:'p'+uid(),tests:[],goals:{},custom:[],at:Date.now()}),name,number:f.get('number').trim(),position:f.get('position').trim(),grad:f.get('grad').trim(),phone:f.get('phone').trim(),teamId:f.get('teamId')};
+    const o={...(p||{id:'p'+uid(),tests:[],goals:{},custom:[],at:Date.now()}),name,number:f.get('number').trim(),position:f.get('position').trim(),grad:f.get('grad').trim(),phone:f.get('phone').trim(),teamId:f.get('teamId'),htFt:f.get('htFt')||'',htIn:f.get('htFt')?(f.get('htIn')||'0'):'',wt:(f.get('wt')||'').replace(/\D/g,''),bats:f.get('bats')||'',throws:f.get('throws')||'',dob:f.get('dob')||''};
     put('players',o);if(!p){S.pid=o.id;S.view='player';render()}
   });delete df.dataset.confirm;
 }
@@ -450,7 +461,7 @@ function statSheet(p){
 /* ---------- share ---------- */
 function message(p){
   const t=S.teams[p.teamId];
-  const lines=[`ELITE SQUAD BASEBALL – ${p.name}${p.number?' #'+p.number:''}`,`${t?.name||''} · Progress report ${fmtDate(today())}`,''];
+  const lines=[`ELITE SQUAD BASEBALL – ${p.name}${p.number?' #'+p.number:''}`,`${t?.name||''} · Progress report ${fmtDate(today())}`,...(bioOf(p).length?[bioOf(p).join(' · ')]:[]),''];
   metricsOf(p).forEach(m=>{const st=stat(p,m);if(!st.last&&st.goal==null)return;
     let l=`${m.name}: ${st.last?fx(m,st.last.v)+' '+m.unit:'—'}`;
     if(st.d!=null)l+=` (${deltaTxt(m,st)} vs last test${st.better==null?'':st.better?', improved':''})`;
@@ -466,8 +477,8 @@ function card(p){
   x.fillStyle=T.bg;x.fillRect(0,0,W,H);x.fillStyle=T.hdr;x.fillRect(0,0,W,300);x.fillStyle=T.accent;x.fillRect(0,300,W,10);
   const img=document.getElementById('logo');try{x.drawImage(img,60,45,190,209)}catch(e){}
   x.fillStyle=T.ink;x.font='700 72px Oswald, Impact, sans-serif';x.fillText(p.name+(p.number?'  #'+p.number:''),290,135);
-  x.fillStyle=T.mute;x.font='500 32px Inter, sans-serif';x.fillText((S.teams[p.teamId]?.name||'')+(p.position?' · '+p.position:''),290,195);
-  const nT=(p.tests||[]).length;x.fillText('Progress report · '+fmtDate(today())+' · '+nT+' test'+(nT===1?'':'s'),290,245);
+  x.fillStyle=T.mute;x.font='500 32px Inter, sans-serif';x.fillText((S.teams[p.teamId]?.name||'')+(p.position?' · '+p.position:''),290,185);if(bioOf(p).length){x.fillStyle=T.ink;x.font='600 30px Inter, sans-serif';x.fillText(bioOf(p).join('  ·  '),290,228);x.fillStyle=T.mute;x.font='500 32px Inter, sans-serif'}
+  const nT=(p.tests||[]).length;x.fillText('Progress report · '+fmtDate(today())+' · '+nT+' test'+(nT===1?'':'s'),290,272);
   ms.forEach((m,i)=>{const st=stat(p,m),s=st.s,y0=top+20+i*rowH;
     x.fillStyle=T.card;rr(40,y0,W-80,rowH-30,28);
     x.fillStyle=T.mute;x.font='600 28px Inter, sans-serif';x.fillText(m.name.toUpperCase(),75,y0+52);
@@ -551,7 +562,7 @@ function addSample(){
   const V={dash60:[8.45,8.38,8.31,8.33,8.22,8.15,8.10,8.02,7.96,7.88],dash30:[4.62,4.58,4.55,4.56,4.49,4.45,4.41,4.37,4.33,4.28],
     exit:[56.5,57.8,59.0,58.4,60.6,61.9,63.0,64.2,65.5,67.0],hand:[15.2,15.6,16.1,16.0,16.8,17.3,17.6,18.2,18.7,19.4],ifarm:[50.5,51.4,52.0,53.2,52.8,54.1,55.0,55.9,57.0,58.2]};
   const base=Date.now();
-  const p={id:'p'+uid(),teamId:t.id,name:'Nick Diaz',number:'12',position:'SS (sample player)',grad:'2033',phone:'',at:base,
+  const p={id:'p'+uid(),teamId:t.id,name:'Nick Diaz',number:'12',position:'SS (sample player)',grad:'2033',phone:'',htFt:'4',htIn:'11',wt:'88',bats:'S',throws:'R',dob:'2015-09-10',at:base,
     tests:D.map((d,i)=>({id:'x'+uid()+i,date:d,values:Object.fromEntries(Object.entries(V).map(([k,a])=>[k,a[i]])),note:i===4?'Tested after a long tournament weekend':'',at:base+i})),
     goals:{dash60:7.75,dash30:4.20,exit:70,hand:20,ifarm:60},custom:[],
     notes:[{id:'n'+uid()+'1',date:today(),text:'Sample player added to show 10 tests of progress. Delete him from Edit player when you’re done.',by:coachName||'',at:base+20},
