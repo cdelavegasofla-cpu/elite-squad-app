@@ -124,6 +124,12 @@ textarea{min-height:120px}
 .foot{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
 .foot .btn{flex:1 1 auto}
 .grp{font-size:17px;margin:18px 0 -4px;color:var(--red);letter-spacing:.3px}
+#cvid{width:100%;max-height:46vh;background:#000;border-radius:12px;margin-top:12px;display:block}
+#cscrub{width:100%;min-height:36px;padding:0;border:0;background:transparent;accent-color:var(--red);margin-top:6px}
+.cstep{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.cstep .btn{padding:6px 4px}
+.cmarks{display:grid;gap:8px;margin-top:12px}.cm{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:8px;align-items:center;font-size:14px}
+.cres{margin-top:12px;padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--line);font-size:17px}
+.tip{color:var(--mute);margin-top:10px}
 .warn{color:var(--bad);font-size:14px;min-height:20px;margin-top:8px}
 .sw{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.swb{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px;border-radius:14px;background:var(--bg);border:2px solid var(--line);font-weight:600;text-align:left}.swb[aria-pressed=true]{border-color:var(--red)}.swb span{flex:none;width:44px;height:40px;border-radius:10px;border:1px solid;display:grid;place-items:center;font:700 16px Oswald,sans-serif;position:relative}.swb i{position:absolute;right:4px;bottom:4px;width:10px;height:10px;border-radius:50%}
 .row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}input[type=color]{padding:4px;height:48px}
@@ -332,6 +338,7 @@ function renderPlayer(){
     <button class="btn" data-act="goals">Set goals</button>
     <button class="btn" data-act="addStat">+ Add stat</button>
     <button class="btn" data-act="share">Text player</button>
+    <button class="btn" data-act="camera" style="grid-column:1/-1">Time with video</button>
   </div>
   ${!act.length?`<div class="empty" style="margin-bottom:12px"><h3>No tests yet</h3><p class="muted">Tap “Log test” and fill in whatever you tested: dash times and 10-yard split, exit velo, hand speed, arm velo, pop time or grip strength.</p></div>`:''}
   ${act.map(m=>{const st=stat(p,m);return`<section class="mc">
@@ -411,11 +418,11 @@ function playerSheet(p){
     put('players',o);if(!p){S.pid=o.id;S.view='player';render()}
   });delete df.dataset.confirm;
 }
-function testSheet(p,x){
+function testSheet(p,x,pre){
   const ms=metricsOf(p);
   sheet(`<h2>${x?'Edit test':'Log test'}</h2><p class="muted small" style="margin:0">Fill in what you tested today; leave the rest blank.</p>
   <label for="tdate">Test date</label><input id="tdate" name="date" type="date" value="${esc(x?.date||today())}" required>
-  ${groupsOf(ms).map(([g,gm])=>`<h3 class="grp">${esc(g)}</h3>`+gm.map(m=>`<label for="v_${esc(m.id)}">${esc(m.name)} (${esc(m.unit)})${m.hint?' · '+esc(m.hint):''}${m.lower?' · lower is better':''}</label><input id="v_${esc(m.id)}" name="v_${esc(m.id)}" type="number" step="any" inputmode="decimal" value="${esc(x?.values?.[m.id]??'')}">`).join('')).join('')}
+  ${groupsOf(ms).map(([g,gm])=>`<h3 class="grp">${esc(g)}</h3>`+gm.map(m=>`<label for="v_${esc(m.id)}">${esc(m.name)} (${esc(m.unit)})${m.hint?' · '+esc(m.hint):''}${m.lower?' · lower is better':''}</label><input id="v_${esc(m.id)}" name="v_${esc(m.id)}" type="number" step="any" inputmode="decimal" value="${esc(x?.values?.[m.id]??pre?.[m.id]??'')}">`).join('')).join('')}
   <label for="tnote">Notes</label><input id="tnote" name="note" maxlength="200" value="${esc(x?.note||'')}">
   ${foot(x?'Save':'Save test',x?`<button class="btn g" type="submit" value="del" style="color:var(--bad)">Delete</button>`:'')}`,(f,sub)=>{
     if(sub?.value==='del'){if(!df.dataset.confirm){df.dataset.confirm=1;return warn('Delete this test for good? Tap Delete again to confirm.')}put('players',{...p,tests:(p.tests||[]).filter(t=>t.id!==x.id)});toast('Test deleted');return}
@@ -459,6 +466,98 @@ function statSheet(p){
     const targets=f.get('all')?Object.values(S.players).filter(x=>x.teamId===p.teamId):[p];
     targets.forEach(x=>put('players',{...x,custom:[...(x.custom||[]),{...m}]}));toast('Stat added');
   });
+}
+
+/* ---------- camera timing (video stays on this phone) ---------- */
+const CAM={
+  dash60:{kind:'run',label:'60-yard dash',split:true},
+  dash30:{kind:'run',label:'30-yard dash',split:true},
+  split10:{kind:'run',label:'10-yard split'},
+  ifarm:{kind:'throw',label:'Infield arm velo'},
+  ofarm:{kind:'throw',label:'Outfield arm velo'},
+  pitch:{kind:'throw',label:'Pitching velo'},
+  pop:{kind:'pop',label:'Catcher pop time'}};
+const CAM_OK={dash60:[5.5,12],dash30:[3,7.5],split10:[1.2,3],ifarm:[20,110],ofarm:[20,110],pitch:[20,110],pop:[1.5,4]};
+const lsGet=(k,d)=>{try{return localStorage.getItem(k)??d}catch(e){return d}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+function camSheet(p){
+  let url=null,fps=30,k=1,marks={},stat=lsGet('esbt-cam-stat','dash60'),withSplit=lsGet('esbt-cam-split','1')==='1';
+  sheet(`<h2>Time with video</h2>
+  <p class="muted small" style="margin:0">Film with your phone's camera, then tap the frames. The video stays on this phone and isn't uploaded.</p>
+  <label for="cstat">What are you timing?</label>
+  <select id="cstat">${Object.entries(CAM).map(([id,c])=>`<option value="${id}" ${id===stat?'selected':''}>${c.label}</option>`).join('')}</select>
+  <label class="chk" id="csplitw"><input type="checkbox" id="csplit" ${withSplit?'checked':''}> Also mark the 10-yard split</label>
+  <div id="cdistw"><label for="cdist">Throw distance (feet) <span class="small">· release point to the glove</span></label><input id="cdist" type="number" inputmode="decimal" step="any" placeholder="e.g. 46 for 11U pitching"></div>
+  <div class="tip small" id="ctip"></div>
+  <label for="cfile" class="btn p" style="display:grid;place-items:center;margin-top:14px;color:var(--onred)">Choose or record a video</label>
+  <input id="cfile" type="file" accept="video/*" style="position:absolute;width:1px;height:1px;opacity:0">
+  <div id="cwork" hidden>
+    <video id="cvid" playsinline muted preload="auto"></video>
+    <input id="cscrub" type="range" min="0" max="1" step="0.001" value="0" aria-label="Video position">
+    <div class="cstep"><button type="button" class="btn sm" data-step="-10">« 10</button><button type="button" class="btn sm" data-step="-1">‹ 1</button><button type="button" class="btn sm" id="cplay">Play slow</button><button type="button" class="btn sm" data-step="1">1 ›</button><button type="button" class="btn sm" data-step="10">10 »</button></div>
+    <label for="cspeed">How does this video play?</label>
+    <select id="cspeed"><option value="1">At real speed</option><option value="4">In slow motion, 4× slower (120 fps)</option><option value="8">In slow motion, 8× slower (240 fps)</option></select>
+    <p class="muted small" id="cfps" style="margin:6px 0 0"></p>
+    <div id="cmarks" class="cmarks"></div>
+    <div id="cres" class="cres"></div>
+  </div>
+  <div class="foot"><button class="btn g" data-close type="button">Cancel</button><button class="btn p" type="button" id="cadd" disabled>Add to test</button></div>`,()=>false);
+  const $c=id=>document.getElementById(id),v=$c('cvid');
+  const steps=()=>CAM[stat].kind==='run'?[['start','Start · first movement'],...(CAM[stat].split&&withSplit?[['s10','10-yard mark']]:[]),['end','Finish line']]:CAM[stat].kind==='throw'?[['start','Release · ball leaves hand'],['end','Catch · ball hits glove']]:[['start','Ball hits catcher’s mitt'],['end','Ball reaches the glove at 2B']];
+  const tips={run:'Film from the side, phone steady, with the start and finish both in view (or stand at the finish and film the whole run). Slow motion gives the best times.',throw:'Film from the side so you can see the release and the catch. Slow motion gives the best speeds. Camera speed is the average over the throw, so it reads a few mph under a radar gun.',pop:'Film from the side so you can see the ball reach the mitt and the glove at second. Slow motion gives the best times.'};
+  const sync=()=>{const c=CAM[stat];$c('csplitw').hidden=!c.split;$c('cdistw').hidden=c.kind!=='throw';$c('ctip').textContent=tips[c.kind];$c('cdist').value=lsGet('esbt-cam-dist-'+stat,'');drawMarks()};
+  const fmtT=t=>t==null?'—':t.toFixed(2)+'s';
+  function result(){
+    const c=CAM[stat],need=steps().map(s=>s[0]);if(!need.every(n=>marks[n]!=null))return null;
+    const t=(marks.end-marks.start)/k;if(t<=0)return{err:'The finish is before the start. Check your marks.'};
+    if(c.kind==='throw'){const d=parseFloat($c('cdist').value);if(!(d>0))return{err:'Enter the throw distance in feet.'};return{vals:{[stat]:+(d/t*0.681818).toFixed(1)},t}}
+    const vals={[stat]:+t.toFixed(2)};if(marks.s10!=null){const s=(marks.s10-marks.start)/k;if(s>0&&s<t)vals.split10=+s.toFixed(2)}
+    return{vals,t};
+  }
+  function drawMarks(){
+    if($c('cwork').hidden)return;
+    $c('cmarks').innerHTML=steps().map(([id,l])=>`<div class="cm"><button type="button" class="btn sm ${marks[id]!=null?'':'p'}" data-mark="${id}">${marks[id]!=null?'Re-mark':'Mark'}</button><span>${esc(l)}</span><b>${marks[id]!=null?esc((marks[id]).toFixed(3)):''}</b>${marks[id]!=null?`<button type="button" class="btn sm g" data-go="${id}">Go</button>`:''}</div>`).join('');
+    const r=result(),bx=$c('cres');$c('cadd').disabled=!(r&&r.vals);
+    if(!r){bx.innerHTML='<span class="muted small">Step to each moment with the buttons, then tap Mark.</span>';return}
+    if(r.err){bx.innerHTML=`<span class="warn">${esc(r.err)}</span>`;return}
+    const ms=metricsOf(p),parts=Object.entries(r.vals).map(([id,val])=>{const m=ms.find(x=>x.id===id);return`<div><b>${esc(fx(m,val))} ${esc(m.unit)}</b> <span class="muted">${esc(m.name)}</span></div>`}).join('');
+    const ok=CAM_OK[stat],main=r.vals[stat],odd=main<ok[0]||main>ok[1];
+    const acc=1/(fps*k);bx.innerHTML=parts+`<div class="muted small">Measured time ${r.t.toFixed(3)} s · accurate to about ±${(acc*2).toFixed(acc*2<0.01?3:2)} s</div>`+(odd?`<div class="warn">That looks off. Check the “How does this video play?” setting above.</div>`:'');
+  }
+  function seek(t){v.currentTime=Math.max(0,Math.min(v.duration||0,t));}
+  v.addEventListener('timeupdate',()=>{$c('cscrub').value=v.currentTime});
+  v.addEventListener('seeked',()=>{$c('cscrub').value=v.currentTime});
+  $c('cscrub').addEventListener('input',e=>{v.pause();seek(+e.target.value)});
+  df.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{v.pause();seek(v.currentTime+(+b.dataset.step)/fps)});
+  $c('cplay').onclick=()=>{if(v.paused){v.playbackRate=k>1?1:0.25;v.play().catch(()=>{});$c('cplay').textContent='Pause'}else{v.pause()}};
+  v.addEventListener('pause',()=>{$c('cplay').textContent='Play slow'});
+  $c('cmarks').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.mark){marks[b.dataset.mark]=v.currentTime;drawMarks()}if(b.dataset.go)seek(marks[b.dataset.go])});
+  $c('cstat').onchange=e=>{stat=e.target.value;lsSet('esbt-cam-stat',stat);marks={};sync()};
+  $c('csplit').onchange=e=>{withSplit=e.target.checked;lsSet('esbt-cam-split',withSplit?'1':'0');delete marks.s10;drawMarks()};
+  $c('cdist').oninput=e=>{lsSet('esbt-cam-dist-'+stat,e.target.value);drawMarks()};
+  $c('cspeed').onchange=e=>{k=+e.target.value;drawMarks();showFps()};
+  const showFps=()=>{$c('cfps').textContent=`This video has about ${Math.round(fps)} frames per second, so each frame is ${(1000/(fps*k)).toFixed(1)} ms of real time.`+(fps<50&&k===1?' Slow motion would make times more accurate.':'')};
+  async function detectFps(){
+    // Play slowly so every frame gets shown, then read the gap between frames in the file itself.
+    if(!('requestVideoFrameCallback' in HTMLVideoElement.prototype))return 30;
+    return await new Promise(res=>{let last=null,gaps=[],done=false;const fin=f=>{if(done)return;done=true;v.pause();v.playbackRate=1;res(f)};
+      const cb=(now,md)=>{if(last&&md.presentedFrames===last.presentedFrames+1){const g=md.mediaTime-last.mediaTime;if(g>0)gaps.push(g)}last=md;
+        if(gaps.length>=8){gaps.sort((a,b)=>a-b);return fin(1/gaps[Math.floor(gaps.length/2)])}if(!done)v.requestVideoFrameCallback(cb)};
+      v.requestVideoFrameCallback(cb);v.playbackRate=0.25;v.play().catch(()=>fin(30));setTimeout(()=>{if(gaps.length>=3){gaps.sort((a,b)=>a-b);fin(1/gaps[Math.floor(gaps.length/2)])}else fin(30)},3000)});
+  }
+  $c('cfile').onchange=async e=>{
+    const f=e.target.files&&e.target.files[0];if(!f)return;
+    if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);marks={};
+    $c('cwork').hidden=false;v.src=url;$c('cfps').textContent='Reading the video…';
+    await new Promise(r=>{v.onloadedmetadata=r;v.onerror=r});
+    if(!v.duration){$c('cfps').textContent='This phone can’t open that video here. Try another clip.';return}
+    $c('cscrub').max=v.duration;$c('cscrub').step=0.001;
+    let d=await detectFps();fps=[24,25,30,60,120,240].reduce((a,b)=>Math.abs(b-d)<Math.abs(a-d)?b:a,30);
+    seek(0);k=1;$c('cspeed').value='1';showFps();drawMarks();
+  };
+  $c('cadd').onclick=()=>{const r=result();if(!r||!r.vals)return;if(url)URL.revokeObjectURL(url);dlg.close();setTimeout(()=>testSheet(S.players[p.id]||p,null,r.vals),60)};
+  dlg.addEventListener('close',()=>{if(url){URL.revokeObjectURL(url);url=null}},{once:true});
+  sync();
 }
 
 /* ---------- share ---------- */
@@ -580,7 +679,7 @@ document.addEventListener('click',e=>{
   const p=S.players[S.pid];
   ({newTeam:()=>teamSheet(),editTeam:()=>teamSheet(S.teams[S.team]),newPlayer:()=>playerSheet(),
     home:()=>{S.view='home';render()},editPlayer:()=>playerSheet(p),logTest:()=>testSheet(p),
-    editTest:()=>testSheet(p,(p.tests||[]).find(t=>t.id===b.dataset.t)),goals:()=>goalSheet(p),addNote:()=>noteSheet(p),editNote:()=>noteSheet(p,(p.notes||[]).find(n=>n.id===b.dataset.n)),addStat:()=>statSheet(p),share:()=>shareSheet(p),
+    editTest:()=>testSheet(p,(p.tests||[]).find(t=>t.id===b.dataset.t)),goals:()=>goalSheet(p),addNote:()=>noteSheet(p),editNote:()=>noteSheet(p,(p.notes||[]).find(n=>n.id===b.dataset.n)),addStat:()=>statSheet(p),share:()=>shareSheet(p),camera:()=>camSheet(p),
     colors:()=>colorSheet(),settings:()=>settingsSheet(),coachName:()=>coachSheet(),sample:()=>addSample(),signin:()=>signInSheet(),rmStat:()=>{if(b.dataset.armed){const id=b.dataset.m;const goals={...(p.goals||{})};delete goals[id];put('players',{...p,custom:(p.custom||[]).filter(m=>m.id!==id),goals});toast('Stat removed')}else{b.dataset.armed=1;b.textContent='Tap to confirm';b.style.color='var(--bad)'}}
   })[b.dataset.act]?.();
 });
