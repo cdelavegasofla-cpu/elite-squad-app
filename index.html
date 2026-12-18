@@ -561,16 +561,13 @@ function addSample(){
   if(mode==='loading')return toast('Sign in first');
   let t=Object.values(S.teams).find(x=>/elite squad 11u/i.test(x.name));
   if(!t){t={id:'t'+uid(),name:'Elite Squad 11U',at:Date.now()};put('teams',t)}
-  const D=['2026-03-07','2026-04-04','2026-05-02','2026-05-30','2026-06-27','2026-07-25','2026-08-22','2026-09-19','2026-10-17','2026-11-14'];
-  const V={dash60:[8.45,8.38,8.31,8.33,8.22,8.15,8.10,8.02,7.96,7.88],dash30:[4.62,4.58,4.55,4.56,4.49,4.45,4.41,4.37,4.33,4.28],
-    exit:[56.5,57.8,59.0,58.4,60.6,61.9,63.0,64.2,65.5,67.0],hand:[15.2,15.6,16.1,16.0,16.8,17.3,17.6,18.2,18.7,19.4],ifarm:[50.5,51.4,52.0,53.2,52.8,54.1,55.0,55.9,57.0,58.2]};
+  const D=["2026-03-07", "2026-04-04", "2026-05-02", "2026-05-30", "2026-06-27", "2026-07-25", "2026-08-22", "2026-09-19", "2026-10-17", "2026-11-14"];
+  const V={"dash60": [8.45, 8.38, 8.31, 8.33, 8.22, 8.15, 8.1, 8.02, 7.96, 7.88], "dash30": [4.62, 4.58, 4.55, 4.56, 4.49, 4.45, 4.41, 4.37, 4.33, 4.28], "split10": [1.92, 1.9, 1.89, 1.89, 1.86, 1.85, 1.83, 1.81, 1.8, 1.78], "exit": [56.5, 57.8, 59.0, 58.4, 60.6, 61.9, 63.0, 64.2, 65.5, 67.0], "hand": [15.2, 15.6, 16.1, 16.0, 16.8, 17.3, 17.6, 18.2, 18.7, 19.4], "ifarm": [50.5, 51.4, 52.0, 53.2, 52.8, 54.1, 55.0, 55.9, 57.0, 58.2], "ofarm": [52.0, 53.1, 54.0, 54.6, 55.2, 56.4, 57.1, 58.3, 59.4, 60.5], "pitch": [48.0, 48.9, 49.6, 50.8, 50.3, 51.9, 52.8, 54.0, 55.1, 56.5], "pop": [2.62, 2.6, 2.57, 2.58, 2.53, 2.5, 2.47, 2.44, 2.41, 2.38], "lgrip": [48, 49.5, 51, 50.5, 53, 54.5, 56, 58, 60, 62], "rgrip": [52, 53.5, 55, 55.5, 57.5, 59, 60.5, 62.5, 64.5, 67]};
   const base=Date.now();
-  const p={id:'p'+uid(),teamId:t.id,name:'Nick Diaz',number:'12',position:'SS (sample player)',grad:'2033',phone:'',htFt:'4',htIn:'11',wt:'88',bats:'S',throws:'R',dob:'2015-09-10',at:base,
+  const p={id:'p'+uid(),teamId:t.id,name:'Nick Diaz',number:'12',position:'SS / P / C (sample player)',grad:'2033',phone:'',htFt:'4',htIn:'11',wt:'88',bats:'S',throws:'R',dob:'2015-09-10',at:base,
     tests:D.map((d,i)=>({id:'x'+uid()+i,date:d,values:Object.fromEntries(Object.entries(V).map(([k,a])=>[k,a[i]])),note:i===4?'Tested after a long tournament weekend':'',at:base+i})),
-    goals:{dash60:7.75,dash30:4.20,exit:70,hand:20,ifarm:60},custom:[],
-    notes:[{id:'n'+uid()+'1',date:today(),text:'Sample player added to show 10 tests of progress. Delete him from Edit player when you’re done.',by:coachName||'',at:base+20},
-      {id:'n'+uid()+'2',date:'2026-11-14',text:'Best day yet. Infield arm up almost 8 mph since March. Keep up the long toss program.',by:coachName||'',at:base+19},
-      {id:'n'+uid()+'3',date:'2026-07-25',text:'Hand speed jumping on the Blast. Exit velo following. First step in the 30 is quicker too.',by:coachName||'',at:base+18}]};
+    goals:{"dash60": 7.75, "dash30": 4.2, "split10": 1.75, "exit": 70, "hand": 20, "ifarm": 60, "ofarm": 62, "pitch": 58, "pop": 2.3, "lgrip": 65, "rgrip": 70},custom:[],
+    notes:[["2026-12-17", "Sample player added to show 10 tests of progress in every stat. Delete him from Edit player when you're done."], ["2026-11-14", "Best day yet. Infield arm up almost 8 mph and pitching velo up 8 since March. Keep up the long toss program."], ["2026-09-19", "Pop time down to 2.44. Footwork behind the plate is much quicker. Grip strength climbing too."], ["2026-07-25", "Hand speed jumping on the Blast. Exit velo following. First step in the 10 and 30 is quicker too."]].map((n,i)=>({id:'n'+uid()+i,date:i===0?today():n[0],text:n[1],by:coachName||'',at:base+30-i}))};
   put('players',p);S.team=t.id;S.pid=p.id;S.view='player';render();toast('Sample player added');
 }
 
