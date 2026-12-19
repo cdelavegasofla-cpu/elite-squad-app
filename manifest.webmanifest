@@ -1,16 +1,29 @@
 {
-  "name": "Elite Squad Player Tracker",
-  "short_name": "Elite Squad",
-  "description": "Track Elite Squad players' testing numbers, goals, notes and progress charts.",
+  "name": "RBI Player Progress Tracker",
+  "short_name": "RBI Tracker",
+  "description": "Record. Benchmark. Improve. Track players' testing numbers, goals, notes and progress charts.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#081428",
+  "background_color": "#0B1B33",
   "theme_color": "#081428",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

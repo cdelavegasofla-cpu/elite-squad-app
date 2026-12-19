@@ -1,4 +1,4 @@
-// Firebase web app settings for the Elite Squad Player Tracker project.
+// Firebase web app settings for the RBI Player Progress Tracker project.
 // These identify the project; they are meant to ship inside the app. Access to team data
 // is controlled by sign-in plus the coach list in Firestore (config/coaches).
 window.FIREBASE_CONFIG = {
