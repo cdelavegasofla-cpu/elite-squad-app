@@ -45,13 +45,14 @@ body{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-selec
 .top img{width:64px;height:auto;flex:none}
 .top h1{font-size:30px;letter-spacing:.5px}
 .top h1 span{display:block;font-size:15px;color:var(--red);font-family:Inter;font-weight:700;letter-spacing:0}
+.tagline{margin:3px 0 0;font:600 11px/1.2 Inter,system-ui,sans-serif;letter-spacing:.04em;color:var(--mute)}
 #coach{max-width:720px;margin:10px auto 0;font:700 18px Oswald,Impact,sans-serif;letter-spacing:.3px}#coach button{background:none;border:0;padding:0;color:var(--red);font:600 15px Inter,sans-serif;text-decoration:underline;min-height:32px}
 #sync{max-width:720px;margin:8px auto 0;font-size:13px;color:var(--mute)}
 </style>
 <header>
   <div class="top">
     <img id="logo" alt="RBI logo">
-    <h1>RBI<span>Player Progress Tracker</span></h1>
+    <div class="brand"><h1>RBI<span>Player Progress Tracker</span></h1><p class="tagline">Record. Benchmark. Improve.</p></div>
     <button class="btn sm g" data-act="settings" style="margin-left:auto">Settings</button>
   </div>
   <div id="coach"></div>
